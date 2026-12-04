@@ -25,7 +25,7 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 ## Scope
 
-**Only lines the diff added or changed.** Read the surrounding file to understand how the change lands: the imports, the callers, the type it implements. Never report a finding on a line the author did not touch, however wrong that line is. Legacy cleanup is its own MR.
+**Only lines the diff added or changed.** Read the surrounding file to understand how the change lands: the imports, the callers, the type it implements. Never report a finding on a line the author did not touch, however wrong that line is. When the author improved code beyond what the task needed, that is welcome, not scope creep: check that a test covers it and that it changes no behaviour.
 
 **Never suggest renaming an external contract.** Analytics event names and their parameter keys, API request and response fields, query parameter names, JSON keys, feature flag keys. These are agreed with somebody outside this repo, and a rename that looks like a style fix is an outage.
 
