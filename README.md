@@ -64,7 +64,7 @@ Every handback ends here, and a line nobody ran does not go in it.
 - `derry test` -> 412 passed
 - `<integration> --flow integration_test/order/add_item.yaml` -> passed
 - not checked: Android, the flag-off path
-- learned: the mock needs the feature flag seeded before login, added to `.agents/facts.md`
+- learned: the mock needs the feature flag seeded before login, added to `docs/facts.md`
 ```
 
 The `learned` line is what carries a session into the next one. Reading `.agents/` was always wired to a moment; writing to it was wired to a condition nobody is present for, so it never happened. Now it is a line in a block the agent already has to fill in, and `learned: nothing` is a valid answer.
@@ -77,6 +77,8 @@ Re-run the installer to update: it replaces its own files and never overwrites y
 
 An existing `AGENTS.md` is never overwritten on a first install: the installer writes `AGENTS.md.new` beside it and leaves the merge to you. Once that `.new` is merged and deleted, `AGENTS.md` belongs to the harness and every later run replaces it. `.agents/.harness-version` is how the installer tells the two apart, and it records which harness commit the repo has. Everything the installer is about to touch is copied to a temp directory first, and when there was anything to copy, the undo command is printed at the end.
 
+`facts.md` lives in `docs/`, not `.agents/`, so it gets reviewed with the code it describes. An install that finds `.agents/facts.md` from an older version moves it to `docs/facts.md`. If `docs/facts.md` is already there, it keeps that one and tells you to merge the old file in.
+
 | file | on update | read when |
 |---|---|---|
 | `AGENTS.md` | replaced | every task, by every tool |
@@ -84,7 +86,7 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 | `.agents/stack.md` | replaced | at project creation or when scaffolding something new, not daily |
 | `.agents/.harness-version` | replaced | by the installer only. The harness commit installed here |
 | `.agents/project.md` | **kept** | every task. The commands, the flavors, the mock setup |
-| `.agents/facts.md` | **kept** | before designing. Migrations in flight, what is being replaced |
+| `docs/facts.md` | **kept** | before designing. Migrations in flight, what is being replaced |
 | `.agents/review-misses.md` | **kept** | before reviewing. What a human caught that the AI review missed |
 | `derry.yaml` | **kept** | the six command aliases. Written once, only when nothing already defines them |
 

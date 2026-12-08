@@ -74,13 +74,32 @@ else
 fi
 
 # Team owned, written once and never touched again.
-for f in project.md facts.md review-misses.md; do
+for f in project.md review-misses.md; do
   if [ -e "$DST/.agents/$f" ]; then
     echo "  kept your .agents/$f"
   else
     cp "$SRC/.agents/$f" "$DST/.agents/$f"
   fi
 done
+
+# facts.md lives in docs/, where the team reviews it with the code. An older install
+# kept it in .agents/: move it, unless docs/ already has one, which wins.
+FACTS=docs/facts.md
+OLD_FACTS=.agents/facts.md
+mkdir -p "$DST/docs"
+if [ -e "$DST/$FACTS" ]; then
+  echo "  kept your $FACTS"
+  if [ -e "$DST/$OLD_FACTS" ]; then
+    echo "  $OLD_FACTS is no longer read. Move what is still true into $FACTS, then delete it"
+  fi
+elif [ -e "$DST/$OLD_FACTS" ]; then
+  mv "$DST/$OLD_FACTS" "$DST/$FACTS"
+  CREATED+=("$FACTS")
+  echo "  moved $OLD_FACTS to $FACTS"
+else
+  cp "$SRC/$FACTS" "$DST/$FACTS"
+  CREATED+=("$FACTS")
+fi
 
 # Claude Code is the one tool that does not read .agents/skills, so link each skill in.
 # Cursor, Codex, Copilot, Gemini CLI and Devin read .agents/skills directly.
@@ -129,7 +148,7 @@ if [ "$MERGE_NEEDED" = true ]; then
   echo "     owns AGENTS.md and overwrites it, so keep nothing of yours in there."
   step=$((step + 1))
   echo "  $step. Move what was yours out of it: commands and setup into .agents/project.md,"
-  echo "     migrations and anything the code cannot tell you into .agents/facts.md."
+  echo "     migrations and anything the code cannot tell you into docs/facts.md."
   step=$((step + 1))
 fi
 echo "  $step. Run each of them once. An alias that does not run is worse than a missing one."
@@ -143,6 +162,6 @@ if [ ${#BACKED_UP[@]} -gt 0 ]; then
   for path in "${TOUCHED[@]}" ${CREATED[@]+"${CREATED[@]}"}; do printf ' "%s"' "$DST/$path"; done
   printf ' && cp -R "%s/." "%s/"\n' "$BACKUP" "$DST"
   echo "It clears everything this install wrote, then puts back what was here. An empty"
-  echo ".claude directory can survive it; nothing else does. The backup lives under /tmp,"
+  echo ".claude or docs directory can survive it; nothing else does. The backup lives under /tmp,"
   echo "which the system clears on its own: copy it somewhere else if you may need it later."
 fi
