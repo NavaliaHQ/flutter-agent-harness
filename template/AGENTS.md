@@ -2,7 +2,7 @@
 
 Find the nearest file that already does what you are about to do, and follow it. A sibling page, a sibling cubit, a sibling usecase, the test next to it. The architecture, the error handling, the layer layout and the naming are all visible there, and the analyzer enforces the rest.
 
-No stack is named in this file. A neighbour shows it better and stays current. What the code cannot show you is in `.agents/facts.md`, and what this repo runs is in `.agents/project.md`. Read both before designing anything.
+No stack is named in this file. A neighbour shows it better and stays current. What the code cannot show you is in `docs/facts.md`, and what this repo runs is in `.agents/project.md`. Read both before designing anything.
 
 ## A human approves every line
 
@@ -23,7 +23,7 @@ Write names out in full. `button`, not `btn`. `repository`, not `repo`. `respons
 
 Prefer the obvious construct to the clever one: the early return over the nested condition, the named variable over an expression inlined three levels deep, the plain loop over the chain that has to be unpicked to be read.
 
-**Do not add comments.** Not to explain what a line does, and not to explain why it is written that way. Count the prose comments already in this codebase before you argue with that: the number is near zero, and it is not an accident. A line that needs a comment to be understood needs a better name, a smaller function, or a test whose name says it. When the reason is real and cannot live in the code, it goes in the commit body and the MR, where the reviewer reads it once and git keeps it forever, instead of in a line that drifts out of date with the code under it and misleads the next person. And when it is bigger than this change, something later work has to stay in step with, it goes in `.agents/facts.md` as well, dated. The commit body is read by whoever reviews this diff; `.agents/facts.md` is read by whoever designs the next one.
+**Do not add comments.** Not to explain what a line does, and not to explain why it is written that way. Count the prose comments already in this codebase before you argue with that: the number is near zero, and it is not an accident. A line that needs a comment to be understood needs a better name, a smaller function, or a test whose name says it. When the reason is real and cannot live in the code, it goes in the commit body and the MR, where the reviewer reads it once and git keeps it forever, instead of in a line that drifts out of date with the code under it and misleads the next person. And when it is bigger than this change, something later work has to stay in step with, it goes in `docs/facts.md` as well, dated. The commit body is read by whoever reviews this diff; `docs/facts.md` is read by whoever designs the next one.
 
 Never paste raw AI output into an MR, a review reply, a ticket, or a team conversation. Read it first, cut it, and make it yours.
 
@@ -86,12 +86,12 @@ Every handback ends with this block, in this shape:
 - `<test> test/features/order/add_item_test.dart` -> 12 passed
 - `<integration> --flow integration_test/order/add_item.yaml` -> passed, artifacts in build/.integration/20261016-1130/
 - not checked: Android, the flag-off path
-- learned: the mock needs the feature flag seeded before login, added to `.agents/facts.md`
+- learned: the mock needs the feature flag seeded before login, added to `docs/facts.md`
 ```
 
 A line you did not run does not go in the block. "not checked" is a sentence of the report, not an apology.
 
-The `learned` line is the one you cannot skip by doing less work, so it is the one that goes stale first. Every task teaches something that was not in the files when you started: a command that is not in `.agents/project.md`, a migration half done that is not in `.agents/facts.md`, a shape the review walked past that is not in `.agents/review-misses.md`. Write it in the file before you write the line, and let the line say which file. When the session genuinely taught nothing, `learned: nothing` is the honest answer and costs four words.
+The `learned` line is the one you cannot skip by doing less work, so it is the one that goes stale first. Every task teaches something that was not in the files when you started: a command that is not in `.agents/project.md`, a migration half done that is not in `docs/facts.md`, a shape the review walked past that is not in `.agents/review-misses.md`. Write it in the file before you write the line, and let the line say which file. When the session genuinely taught nothing, `learned: nothing` is the honest answer and costs four words.
 
 ## Check what you claim
 
@@ -133,7 +133,7 @@ Never hand-edit generated files or lockfiles. Change the source and regenerate.
 ## This project
 
 - `.agents/project.md` — the commands, the flavors, how this repo points at its mock server. Read it before you run anything. Add to it when you had to work out a command that was not in it, or when one in it was wrong.
-- `.agents/facts.md` — what the code cannot tell you: what is being replaced, what is half migrated. Read it before you design anything. Add to it, dated, when you learn something the next task has to stay in step with.
+- `docs/facts.md` — what the code cannot tell you: what is being replaced, what is half migrated. Read it before you design anything. Add to it, dated, when you learn something the next task has to stay in step with.
 - `.agents/review-misses.md` — what a human caught that an AI review walked past. Read it before reviewing. Add to it when the user corrects you in this session on something you had already looked at and passed.
 
 Updating these three is part of the task, not a change you need permission for, because nothing else carries what a session learned into the next one. Each one states the shape of an entry at the top of itself. Follow it, and edit in place rather than appending a near duplicate: a file nobody can skim is a file nobody reads, and then the next session relearns it.
