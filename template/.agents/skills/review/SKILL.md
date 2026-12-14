@@ -47,7 +47,7 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 2. Does it break something it did not mean to touch? Check the other callers of everything it changed.
 3. Is the behaviour change covered by a test that would fail against the old code? When a flag guards it, is the flag-off path still intact and still tested?
 4. Is there anything here that does not need to exist? An abstraction with one implementation, a wrapper that forwards, a parameter nobody passes. A state whose fields combine into something no screen has an answer for, or a one-time effect stored as state.
-5. Does each function have no more paths than before? An added `if`, `case` or `?:` with none taken away, and no reason in the MR, is a finding.
+5. Does each function have no more paths than before? An added `if`, `case` or `?:` with none taken away, and no reason in the MR, is a finding. Then go further: in every function the change touched, look for a way to lower its cyclomatic complexity, and suggest it with its diff. The early return, the lookup that replaces a `switch`, the type that makes a case impossible, the split into two smaller functions.
 6. What did the author walk past? Read every touched file whole and list what you would change in it. A diff that only adds lines to a file with problems in it is a missed refactor.
 7. Only then, style the analyzer did not catch.
 
