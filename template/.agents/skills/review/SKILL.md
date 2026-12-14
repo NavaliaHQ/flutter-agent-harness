@@ -29,7 +29,7 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **Bugs: only lines the diff added or changed.** Read the surrounding file to understand how the change lands: the imports, the callers, the type it implements. Never report a bug on a line the author did not touch; that one is a ticket.
 
-**Improvements: everything the author passed through.** That means every file the diff changed, and the siblings and callers you opened to read it: the same reach AGENTS.md gives the author. AGENTS.md asks every change to leave the code better than it found it, so hold untouched code in those files to the same standard as new code. Anything the rules would not let anyone write today is a suggestion, with its diff: an abbreviated name, a nested condition that wants an early return, a parameter nobody passes, a duplicate a shared function could replace, a comment that restates the line, a branch the caller already rules out, optional fields that should be one type, a function too long to read in one screen. Nothing is too small when the fix is a few lines. Each one keeps the condition AGENTS.md puts on any refactor: a test that would fail if the refactor broke the code. Name that test, or when none exists, put the test in the suggestion as its first step, to be written and seen passing against the old code before the refactor. When the author already improved code beyond the task, that is welcome, not scope creep: check that a test covers it and that it changes no behaviour.
+**Improvements: everything the author passed through.** That means every file the diff changed, and the siblings and callers you opened to read it: the same reach AGENTS.md gives the author. AGENTS.md asks every change to leave the code better than it found it, so hold untouched code in those files to the same standard as new code. Anything the rules would not let anyone write today is a suggestion, with its diff: an abbreviated name, a nested condition that wants an early return, a parameter nobody passes, a duplicate a shared function could replace, a comment that restates the line, a branch the caller already rules out, optional fields that should be one type, a function too long to read in one screen. Each one keeps the condition AGENTS.md puts on any refactor: a test that would fail if the refactor broke the code. Name that test, or when none exists, put the test in the suggestion as its first step, to be written and seen passing against the old code before the refactor. When the author already improved code beyond the task, that is welcome, not scope creep: check that a test covers it and that it changes no behaviour.
 
 **Judge what the diff extends, not only what it adds.** When a change adds a parameter, a branch or a helper to something, review that thing whole. A change that grows a confusing shape is a missed refactor, and the suggestion is the reshape, with its diff.
 
@@ -53,13 +53,13 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 ## How to run it
 
-One pass over the whole diff. Above roughly ten changed files, split it: one subagent per file or per closely related group, each with the file's own diff and the scope rules above, then merge the findings, drop bugs that landed on an untouched line, and keep every improvement in code the author passed through.
+One pass over the whole diff. Above roughly ten changed files, split it: one subagent per file or per closely related group, each with the file's own diff and the scope rules above, then merge the findings, drop bugs that landed on an untouched line, and keep the five improvements that save the most reading across all of them.
 
 Discard files with nothing to report. Silence is the correct output for a file with no bug and nothing left to improve.
 
 ## Output
 
-Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: every improvement, uncapped, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried; improvements have no limit. Nothing goes in either block without a diff.
+Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: at most five improvements, the ones that save the next reader the most, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried, and the cap keeps the improvements from burying each other: a rename does not make the list while a function still needs two reads. Nothing goes in either block without a diff.
 
 ```
 `lib/features/order/presentation/order_cubit.dart:48`
