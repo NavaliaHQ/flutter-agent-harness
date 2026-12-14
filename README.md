@@ -106,7 +106,7 @@ A skill loads when the work reaches it, never at the start of every task.
 |---|---|---|
 | `maestro` | a journey has no flow yet | write and run an integration flow against the real app with a mocked backend |
 | `simulator` | a selector would be a guess | drive the running app to see what is actually on screen |
-| `review` | a diff is waiting for approval | review it for correctness and scope, within the diff boundary. Not named `code-review`, which would shadow the built-in |
+| `review` | a diff is waiting for approval | review it for correctness and scope, with bugs only on changed lines and refactor suggestions across every file it touched. Not named `code-review`, which would shadow the built-in |
 | `grill-me` | a decision is still open | settle it before implementing, three rounds maximum |
 
 `simulator` ships `ma`, a CLI over [AXe](https://github.com/cameroncooke/AXe) that compacts the accessibility tree (around 160 KB down to a few KB), waits on screen state instead of sleeping, batches steps into one round trip, and recovers when the simulator's accessibility bridge dies. It needs Node 18 or newer, and AXe: `brew install cameroncooke/axe/axe`.
