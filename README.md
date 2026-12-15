@@ -86,7 +86,7 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 | `.agents/stack.md` | replaced | at project creation or when scaffolding something new, not daily |
 | `.agents/.harness-version` | replaced | by the installer only. The harness commit installed here |
 | `.agents/project.md` | **kept** | every task. The commands, the flavors, the mock setup |
-| `docs/facts.md` | **kept** | before designing. Migrations in flight, what is being replaced |
+| `docs/facts.md` | **kept** | before designing or reviewing. Migrations in flight, what is being replaced |
 | `.agents/review-misses.md` | **kept** | before reviewing. What a human caught that the AI review missed |
 | `derry.yaml` | **kept** | the six command aliases. Written once, only when nothing already defines them |
 
