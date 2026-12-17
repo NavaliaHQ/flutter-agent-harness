@@ -40,6 +40,8 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **Follow what the change shows on screen back to where it is built.** Every hop that is not a widget, a cubit or a domain method is a hop the reader pays for: a top-level function in a widget folder that returns data for another widget, a helpers file kept together only by a name prefix, a callback passed down only to be called once. Each one is a suggestion. Logic in a page is a finding when the diff added it and a suggestion when it was already there: name the cubit method or state field it should move to.
 
+**A `BuildContext` outside a widget is out of place.** It is a finding when the diff added it and a suggestion when it was already there: name the value to pass instead, or the event the cubit should emit. The exceptions are the ones AGENTS.md names.
+
 **A model class that maps JSON by hand should use `@JsonSerializable`.** It is a finding when the diff added the mapping and a suggestion when it was already there.
 
 **A class or enum that shares a file with another should have its own.** It is a finding when the diff added it and a suggestion when it was already there. The exceptions are the ones AGENTS.md names.
