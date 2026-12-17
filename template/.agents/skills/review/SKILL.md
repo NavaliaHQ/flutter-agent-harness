@@ -40,6 +40,8 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **Follow what the change shows on screen back to where it is built.** Every hop that is not a widget, a cubit or a domain method is a hop the reader pays for: a top-level function in a widget folder that returns data for another widget, a helpers file kept together only by a name prefix, a callback passed down only to be called once. Each one is a suggestion. Logic in a page is a finding when the diff added it and a suggestion when it was already there: name the cubit method or state field it should move to.
 
+**A model class that maps JSON by hand should use `@JsonSerializable`.** It is a finding when the diff added the mapping and a suggestion when it was already there.
+
 **If you had to read something twice, that is a finding.** Name the widget, the split or the rename that would have spared the second read.
 
 **Never suggest renaming an external contract.** Analytics event names and their parameter keys, API request and response fields, query parameter names, JSON keys, feature flag keys. These are agreed with somebody outside this repo, and a rename that looks like a style fix is an outage.

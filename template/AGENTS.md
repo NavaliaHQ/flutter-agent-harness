@@ -2,7 +2,7 @@
 
 Find the nearest file that already does what you are about to do, and follow it. A sibling page, a sibling cubit, a sibling usecase, the test next to it. The architecture, the error handling, the layer layout and the naming are all visible there, and the analyzer enforces the rest.
 
-No stack is named in this file. A neighbour shows it better and stays current. What the code cannot show you is in `docs/facts.md`, and what this repo runs is in `.agents/project.md`. Read both before designing anything.
+No stack is listed in this file, and a library is named only where a rule needs it. A neighbour shows it better and stays current. What the code cannot show you is in `docs/facts.md`, and what this repo runs is in `.agents/project.md`. Read both before designing anything.
 
 ## A human approves every line
 
@@ -24,6 +24,8 @@ Write names out in full. `button`, not `btn`. `repository`, not `repo`. `respons
 Prefer the obvious construct to the clever one: the early return over the nested condition, the named variable over an expression inlined three levels deep, the plain loop over the chain that has to be unpicked to be read.
 
 **A page's logic lives in its cubit. The page should not have any logic.** Deciding which state the screen is in, filtering, resolving, working out what a text says from domain data: all of it goes in the cubit, and the cubit emits the result in its state. Widgets render that state and forward what the user did. No top-level helper functions next to the components. What stays in the widget is what needs the widget tree: a `switch` from state to widget, a translation lookup, an animation or focus controller. Logic outside the cubit can only be tested through a widget test, and the next page that needs the same rule copies it instead of finding it.
+
+**Model classes use `@JsonSerializable`.** Never write the body of `fromJson` or `toJson` by hand: a mistyped key or a forgotten field compiles, and only fails when the real payload arrives. A model is the data layer class that mirrors a payload. A domain class that never touches JSON does not need the annotation. Regenerate with the codegen command in `.agents/project.md`.
 
 **Do not add comments.** Not to explain what a line does, and not to explain why it is written that way. Count the prose comments already in this codebase before you argue with that: the number is near zero, and it is not an accident. A line that needs a comment to be understood needs a better name, a smaller function, or a test whose name says it. When the reason is real and cannot live in the code, it goes in the commit body and the MR, where the reviewer reads it once and git keeps it forever, instead of in a line that drifts out of date with the code under it and misleads the next person. And when it is bigger than this change, something later work has to stay in step with, it goes in `docs/facts.md` as well, dated. The commit body is read by whoever reviews this diff; `docs/facts.md` is read by whoever designs the next one.
 

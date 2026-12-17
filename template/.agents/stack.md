@@ -26,6 +26,7 @@ The split below matters. `AGENTS.md` says to build what the task needs and nothi
 | routing | `go_router`, routes declared centrally, typed extensions on `BuildContext` | there is a second screen, or anything outside the app links into it |
 | side effects | `bloc_presentation` | something has to happen once rather than be rendered: a dialog, a snackbar, a navigation |
 | http | `dio` with interceptors | the app talks to a backend. The interceptor is where logging, auth refresh and tracing live without touching call sites |
+| json | `json_serializable`, with `@JsonSerializable` on every model class | the app reads or writes JSON |
 | mock backend | `mockoon` | there is a backend for a flow to hit. One JSON environment committed to the repo, response bodies as separate files |
 | usecases | one class per action, with a `call` method | the action is more than a forward to the repository. A usecase that only forwards is a file the reviewer has to open to learn it does nothing |
 
