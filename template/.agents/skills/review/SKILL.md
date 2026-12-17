@@ -38,7 +38,7 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **Judge what the diff extends, not only what it adds.** When a change adds a parameter, a branch or a helper to something, review that thing whole. A change that grows a confusing shape is a missed refactor, and the suggestion is the reshape, with its diff.
 
-**Follow what the change shows on screen back to where it is built.** Every hop that is not a widget, a cubit or a domain method is a hop the reader pays for: a top-level function in a widget folder that returns data for another widget, a helpers file kept together only by a name prefix, a callback passed down only to be called once. Each one is a suggestion.
+**Follow what the change shows on screen back to where it is built.** Every hop that is not a widget, a cubit or a domain method is a hop the reader pays for: a top-level function in a widget folder that returns data for another widget, a helpers file kept together only by a name prefix, a callback passed down only to be called once. Each one is a suggestion. Logic in a page is a finding when the diff added it and a suggestion when it was already there: name the cubit method or state field it should move to.
 
 **If you had to read something twice, that is a finding.** Name the widget, the split or the rename that would have spared the second read.
 
