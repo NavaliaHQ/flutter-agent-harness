@@ -42,6 +42,8 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **A model class that maps JSON by hand should use `@JsonSerializable`.** It is a finding when the diff added the mapping and a suggestion when it was already there.
 
+**A class or enum that shares a file with another should have its own.** It is a finding when the diff added it and a suggestion when it was already there. The exceptions are the ones AGENTS.md names.
+
 **If you had to read something twice, that is a finding.** Name the widget, the split or the rename that would have spared the second read.
 
 **Never suggest renaming an external contract.** Analytics event names and their parameter keys, API request and response fields, query parameter names, JSON keys, feature flag keys. These are agreed with somebody outside this repo, and a rename that looks like a style fix is an outage.
