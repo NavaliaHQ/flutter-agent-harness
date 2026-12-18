@@ -90,7 +90,7 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 | `.agents/review-misses.md` | **kept** | before reviewing. What a human caught that the AI review missed |
 | `derry.yaml` | **kept** | the six command aliases. Written once, only when nothing already defines them |
 
-`AGENTS.md` names no library and no framework, on purpose. Agents deduce the stack from the nearest sibling file, and a stack list in the daily context goes stale while everyone keeps trusting it. `stack.md` holds the choices and nothing links to it.
+`AGENTS.md` lists no stack, on purpose, and names a library only where a rule needs it. Agents deduce the stack from the nearest sibling file, and a stack list in the daily context goes stale while everyone keeps trusting it. `stack.md` holds the choices and nothing links to it.
 
 ## Tool support
 
