@@ -14,6 +14,7 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 
 // --- process helpers ---------------------------------------------------------
 
@@ -107,6 +108,28 @@ const activeApplicationBundleId = async (udid) => {
   return undefined;
 };
 
+// Xcode 27 ships DeviceHub.app in place of Simulator.app, so `open -a Simulator` fails
+// there. Launch Services may not know DeviceHub after an xcodes install, so open the
+// window app of the selected Xcode by path rather than by name.
+const simulatorWindowApps = (udid) => [
+  { path: "Applications/DeviceHub.app", args: [] },
+  { path: "Developer/Applications/Simulator.app", args: ["--args", "-CurrentDeviceUDID", udid] },
+];
+
+const showSimulatorWindow = async (udid) => {
+  try {
+    const developerDirectory = await runProcess("/usr/bin/xcode-select", ["-p"], 5000);
+    const contentsDirectory = path.dirname(developerDirectory);
+    const app = simulatorWindowApps(udid)
+      .map((candidate) => ({ ...candidate, path: path.join(contentsDirectory, candidate.path) }))
+      .find((candidate) => fs.existsSync(candidate.path));
+    if (!app) return;
+    await runProcess("/usr/bin/open", [app.path, ...app.args], 10000);
+  } catch {
+    // AXe can still use a booted simulator when no window can be opened.
+  }
+};
+
 const probeAccessibility = (udid) => runAxeOnce(["describe-ui", "--udid", udid], 15000);
 
 const recoverSimulatorAccessibility = async (udid) => {
@@ -129,11 +152,7 @@ const recoverSimulatorAccessibility = async (udid) => {
   const bundleId = await activeApplicationBundleId(udid);
   await runProcess("/usr/bin/xcrun", ["simctl", "shutdown", udid], 30000);
   await runProcess("/usr/bin/xcrun", ["simctl", "boot", udid], 30000);
-  try {
-    await runProcess("/usr/bin/open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid], 10000);
-  } catch {
-    // AXe can still use a booted simulator when Simulator.app cannot be opened.
-  }
+  await showSimulatorWindow(udid);
   await runProcess("/usr/bin/xcrun", ["simctl", "bootstatus", udid, "-b"], 120000);
   if (bundleId) {
     try {
@@ -322,9 +341,9 @@ const describeUi = async (deviceUdid, extraArgs = []) => {
 
 const cachedUi = (deviceUdid) => {
   try {
-    const path = uiCachePath(deviceUdid);
-    if (Date.now() - fs.statSync(path).mtimeMs > uiCacheMaxAgeMs) return undefined;
-    return fs.readFileSync(path, "utf8");
+    const cachePath = uiCachePath(deviceUdid);
+    if (Date.now() - fs.statSync(cachePath).mtimeMs > uiCacheMaxAgeMs) return undefined;
+    return fs.readFileSync(cachePath, "utf8");
   } catch {
     return undefined;
   }
