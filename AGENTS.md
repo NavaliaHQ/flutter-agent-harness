@@ -32,6 +32,7 @@ Changed `install.sh` or `plugin/`? The update check previews a release by runnin
 
 ```bash
 npm test
+claude plugin validate . && claude plugin test plugin
 ```
 
 Every Mermaid block has to render. The extractor below is the check, and a broken diagram fails it:

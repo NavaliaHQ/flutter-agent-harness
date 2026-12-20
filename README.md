@@ -88,6 +88,7 @@ An optional add-on for your coding agent shows which harness a repo has and whet
 | agent | install | what you get |
 |---|---|---|
 | Pi | `pi install git:github.com/NavaliaHQ/flutter-agent-harness` | a footer entry, `/fah`, `/fah-update`, `/fah-rollback` |
+| Claude Code | `/plugin install flutter-agent-harness --marketplace NavaliaHQ/flutter-agent-harness` | a line under your own status line in the terminal, the same commands, and in the desktop app a line above the message box when there is an update. Tried on 2.1.353 |
 
 The add-on has updates of its own: `pi update --extensions` in Pi.
 

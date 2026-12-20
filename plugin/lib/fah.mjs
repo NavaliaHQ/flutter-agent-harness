@@ -453,7 +453,7 @@ async function main(argv) {
     print(s, s.label || "not a Flutter repo");
   } else if (command === "preview") {
     const plan = await preview({ cwd });
-    print(plan, `${describePlan(plan)}\n\nplan: ${plan.id}`);
+    print({ ...plan, text: describePlan(plan) }, `${describePlan(plan)}\n\nplan: ${plan.id}`);
   } else if (command === "apply" && planId) {
     const done = await apply({ cwd, planId });
     print(done, `Updated to ${done.to.tag}. The files match the preview. Start a new session to load them.`);
