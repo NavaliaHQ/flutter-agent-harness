@@ -28,6 +28,12 @@ Run the installer into a throwaway directory and check what it produced, rather 
 
 The script's `echo` is not evidence that a file was written. Read the file.
 
+Changed `install.sh` or `plugin/`? The update check previews a release by running its installer on a copy, so a path the installer starts writing has to be added to `TOUCHED` in `plugin/lib/fah.mjs`, or the preview will not show it:
+
+```bash
+npm test
+```
+
 Every Mermaid block has to render. The extractor below is the check, and a broken diagram fails it:
 
 ```bash

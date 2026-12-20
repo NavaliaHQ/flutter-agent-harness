@@ -1,0 +1,13 @@
+{
+  "name": "flutter-agent-harness",
+  "description": "Shows whether the Flutter Agent Harness in a repo is current, and updates it on approval",
+  "private": true,
+  "license": "MIT",
+  "keywords": ["pi-package"],
+  "scripts": {
+    "test": "node --test plugin/test/*.test.mjs"
+  },
+  "pi": {
+    "extensions": ["./plugin/pi/fah.ts"]
+  }
+}
