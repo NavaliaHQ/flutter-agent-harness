@@ -1,6 +1,6 @@
 // Everything runs against a local git repo and a local stand-in for github.com.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -61,7 +61,7 @@ before(async () => {
     fs.appendFileSync(path.join(upstream, "template/.agents/skills/review/SKILL.md"), "\nMore.\n");
     // Fails after everything is written, and only where a test asks for it: the preview's
     // copy of the repo never includes this file.
-    fs.appendFileSync(path.join(upstream, "install.sh"), '\n[ ! -e "$DST/.fail-install" ] || exit 1\n');
+    fs.appendFileSync(path.join(upstream, "install.sh"), '\n[ ! -e "$DST/.fail-install" ] || exit 1\n[ ! -e "$DST/.hang-install" ] || sleep 30\n');
   });
   commit("main", () => write(upstream, "unreleased", "x"));
   git(upstream, "checkout", "-q", sha["1.0.0"]);
@@ -235,4 +235,40 @@ test("refuses installs it should not touch", async () => {
   fs.renameSync(path.join(linked, ".agents/stack.md"), path.join(linked, "stack.md"));
   fs.symlinkSync("../stack.md", path.join(linked, ".agents/stack.md"));
   await assert.rejects(preview({ cwd: linked }), /symlink/);
+});
+
+test("a fetch that fails does not hide what the mirror already knows", async () => {
+  const dir = install("1.1.0");
+  assert.equal((await status({ cwd: dir })).state, "current");
+  // Stands in for another agent holding the mirror's ref lock: every fetch fails.
+  process.env.FAH_REPO = path.join(tmp, "nowhere");
+  try {
+    assert.equal((await status({ cwd: dir, refresh: true })).state, "current");
+  } finally {
+    process.env.FAH_REPO = upstream;
+  }
+});
+
+test("refuses links the preview's copy could not follow", async () => {
+  for (const target of ["../../shared/skill", "/tmp"]) {
+    const dir = install("1.0.0");
+    fs.mkdirSync(path.join(dir, "shared/skill"), { recursive: true });
+    fs.symlinkSync(target, path.join(dir, ".agents/skills/shared"));
+    await assert.rejects(preview({ cwd: dir }), /outside what the installer works on/, target);
+  }
+});
+
+test("an update killed half way can still be rolled back", async () => {
+  const dir = install("1.0.0");
+  write(dir, ".hang-install", "");
+  const was = tree(dir);
+  const plan = await preview({ cwd: dir });
+  const cli = fileURLToPath(new URL("../lib/fah.mjs", import.meta.url));
+  const child = spawn("node", [cli, "apply", plan.id, "--dir", dir], { detached: true, stdio: "ignore" });
+  for (let i = 0; i < 100 && !read(dir, "AGENTS.md").includes("A new rule"); i++) await new Promise((r) => setTimeout(r, 100));
+  process.kill(-child.pid, "SIGKILL");
+
+  assert.match(read(dir, "AGENTS.md"), /A new rule/);
+  assert.match(rollback({ cwd: dir }).from, /unfinished/);
+  assert.deepEqual(tree(dir), was);
 });

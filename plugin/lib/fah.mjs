@@ -82,16 +82,35 @@ const mirror = () => path.join(CACHE(), "repo.git");
 const git = async (...args) => (await exec("git", ["-C", mirror(), ...args])).stdout.trim();
 const gitOr = (fallback, ...args) => git(...args).catch(() => fallback);
 
-async function syncMirror(signal) {
+const fetchMirror = (signal) =>
+  exec("git", ["-C", mirror(), "fetch", "--quiet", "--force", "--tags", REPO(), "+refs/heads/*:refs/heads/*"], { signal });
+
+// Brings the mirror up to the release `tag`.
+async function syncMirror(tag, signal) {
   if (exists(mirror())) {
-    await exec("git", ["-C", mirror(), "fetch", "--quiet", "--force", "--tags", REPO(), "+refs/heads/*:refs/heads/*"], { signal });
+    try {
+      await fetchMirror(signal);
+    } catch (e) {
+      // Two agents opening at once fetch together, and git fails the one that finds the other's
+      // ref lock. That fetch is bringing the same refs, so wait for it, then look again.
+      if (signal.aborted) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+      if (!(await gitOr(null, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`))) await fetchMirror(signal);
+    }
     return;
   }
-  // Cloned aside and renamed, so a clone that times out or races another agent leaves nothing half made.
+  // Cloned aside and renamed, so a clone that is stopped or races another agent leaves nothing
+  // half made. A clone killed outright leaves its folder, which a later one removes.
   fs.mkdirSync(CACHE(), { recursive: true });
+  for (const name of fs.readdirSync(CACHE())) {
+    const old = path.join(CACHE(), name);
+    if (name.startsWith("clone-") && Date.now() - fs.statSync(old).mtimeMs > PATIENT_MS) fs.rmSync(old, { recursive: true, force: true });
+  }
   const aside = fs.mkdtempSync(path.join(CACHE(), "clone-"));
   try {
-    await exec("git", ["clone", "--quiet", "--bare", "--", REPO(), aside], { signal });
+    // Not held to the quick check's budget: on a slow network it would be stopped every time
+    // and never get far enough to make the next one quick.
+    await exec("git", ["clone", "--quiet", "--bare", "--", REPO(), aside], { signal: AbortSignal.timeout(PATIENT_MS) });
     if (!exists(mirror())) fs.renameSync(aside, mirror());
   } finally {
     fs.rmSync(aside, { recursive: true, force: true });
@@ -110,7 +129,8 @@ async function latestTag(signal) {
 
 async function fetchRemote(ref, patient) {
   const signal = AbortSignal.timeout(patient ? PATIENT_MS : TIMEOUT_MS);
-  const [tag] = await Promise.all([latestTag(signal), syncMirror(signal)]);
+  const tag = await latestTag(signal);
+  await syncMirror(tag, signal);
   const latest = { tag, commit: await git("rev-parse", "--verify", `refs/tags/${tag}^{commit}`) };
   const sha = ref && (await gitOr(null, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`));
   if (!sha) return { latest, installed: null, relation: null };
@@ -242,6 +262,16 @@ async function withPlan(cwd, refresh, use) {
       throw new Error(`${p} is a symlink, and the installer would write through it. Run install.sh by hand`);
     }
   }
+  // The preview runs on a copy of INPUTS. A link that leaves them leads nowhere in the copy, or
+  // back into this repo, and the installer would then do one thing there and another here.
+  const inside = (abs) => INPUTS.some((p) => abs === path.join(s.root, p) || abs.startsWith(path.join(s.root, p) + path.sep));
+  for (const [p, entry] of Object.entries(snapshot(s.root))) {
+    if (!entry.startsWith("link:")) continue;
+    const target = entry.slice("link:".length);
+    if (path.isAbsolute(target) || !inside(path.resolve(path.dirname(path.join(s.root, p)), target))) {
+      throw new Error(`${p} links to ${target}, outside what the installer works on. Run install.sh by hand`);
+    }
+  }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fah-"));
   try {
@@ -311,13 +341,17 @@ export function apply({ cwd = process.cwd(), planId }) {
     fs.mkdirSync(BACKUPS(), { recursive: true });
     const backup = fs.mkdtempSync(path.join(BACKUPS(), `${Date.now()}-`));
     for (const c of plan.changes) if (c.before) copy(plan.root, path.join(backup, "files"), c.path);
-    const manifest = { root: plan.root, from: plan.from, to: plan.to.tag, changes: plan.changes };
-    fs.writeFileSync(path.join(backup, "manifest.json"), JSON.stringify(manifest, null, 2));
+    // Written as unfinished first, so a run killed half way can still be rolled back.
+    const manifest = { root: plan.root, from: plan.from, to: plan.to.tag, changes: plan.changes, finished: false };
+    const record = () => fs.writeFileSync(path.join(backup, "manifest.json"), JSON.stringify(manifest, null, 2));
+    record();
 
     try {
       await exec("bash", [path.join(src, "install.sh"), plan.root]);
       const unexpected = diff(snapshot(plan.root), after);
       if (unexpected.length) throw new Error(`result differs from the preview: ${unexpected.map((c) => c.path).join(", ")}`);
+      manifest.finished = true;
+      record();
     } catch (e) {
       restore(plan.root, backup, plan.changes);
       fs.rmSync(backup, { recursive: true, force: true });
@@ -341,12 +375,13 @@ export function rollback({ cwd = process.cwd() } = {}) {
     if (manifest.root !== root) continue;
     const now = snapshot(root);
     const touched = manifest.changes.filter((c) => (now[c.path] ?? null) !== c.after).map((c) => c.path);
-    if (touched.length) {
+    // An update that never finished left its files half way, so they are expected to differ.
+    if (touched.length && manifest.finished !== false) {
       throw new Error(`changed since the update, so rolling back would lose it: ${touched.join(", ")}. The old files are in ${backup}/files`);
     }
     restore(root, backup, manifest.changes);
     fs.rmSync(backup, { recursive: true, force: true });
-    return { root, from: manifest.to, to: manifest.from };
+    return { root, from: manifest.finished === false ? `${manifest.to} (unfinished)` : manifest.to, to: manifest.from };
   }
   throw new Error("no update to roll back in this repo");
 }
