@@ -1,6 +1,6 @@
 ---
 name: simulator
-description: Drive a running app on an iOS simulator to see what is actually on screen. Use to confirm a change by hand, find the real accessibility identifier of a widget, reproduce a bug, or check a screen before writing a flow for it.
+description: Drive a running app on an iOS simulator to see what is actually on screen. Use to confirm a change by hand, find the real accessibility identifier of a widget, reproduce a bug, or check a screen before writing a flow for it. Also how to hot reload a Dart change into the running app instead of rebuilding it.
 ---
 
 # Simulator
@@ -25,6 +25,19 @@ Never act on a screen you have not described. Coordinates read off a screenshot 
 
 Never `sleep`. A fixed sleep is either too short and flaky or too long and slow, usually both. `ma wait` returns the moment the condition holds and fails with the poll count when it does not.
 
+## Reload, do not rebuild
+
+A rebuild to see a one line change costs minutes. With the app running in debug, the `dart` MCP server applies it in seconds and keeps the screen you were on. This part works on any device the app runs on, an Android emulator or an app the IDE launched included; only `ma` is tied to the iOS simulator.
+
+1. Connect once per launch: the `dtd` tool, `listDtdUris` then `connect`. When the launch printed a DTD address (`--print-dtd`), connect to that one. Otherwise pick the instance whose workspace root is this repo: an IDE that is open also lists its own, rooted in the Dart SDK, and it has no app on it.
+2. After each Dart edit: `hot_reload`, then `get_runtime_errors`, then `ma wait --changed` or `ma describe-ui`. An exception after a reload is the change failing, not the simulator.
+3. `hot_restart` when the change is in code that already ran: `main()`, an `initState`, a global or static initializer. It keeps the build and resets the app state, so walk back to the screen.
+4. Relaunch with the command in `.agents/project.md` when the change is native code, a dependency in `pubspec.yaml`, or a `--dart-define` or flavor. A reload cannot apply those, and it does not always say so.
+
+Generated code reloads like any other Dart: run the codegen command first, then `hot_reload`.
+
+Never start the app with the MCP server's `launch_app`. It is a hand-built `flutter run` that skips the flavor and env files the project command carries, which is why it is off by default. When the `dart` tools are not available in this session, say so and relaunch instead.
+
 ## Spend as few turns as you can
 
 Every command you run alone is a round trip, and every screen you print is context you do not get back. Three habits cover it:
@@ -48,7 +61,7 @@ A describe you print "just to check" is a few thousand tokens that push out some
 
 ## Use it to find real identifiers
 
-This is the highest value use. Before writing a Maestro flow or asserting on an identifier, describe the screen and read the identifier that is actually there. One inferred from the Dart source is a guess that costs a two minute build to disprove.
+This is the highest value use. Before writing a Maestro flow or asserting on an identifier, describe the screen and read the identifier that is actually there. One inferred from the Dart source is a guess that costs a two minute build to disprove. When you add the identifier yourself, reload and describe the screen rather than rebuilding to check it.
 
 Changing copy changes labels. Changing the widget tree changes what is addressable. The tree is the source of truth, not the code you just read.
 

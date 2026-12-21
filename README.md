@@ -38,8 +38,9 @@ flowchart LR
     t2("<b>simulator</b><br/>the screen, not guesses")
     t3("<b>review</b><br/>a diff before approval")
     t4("<b>grill-me</b><br/>decide before building")
+    t5("<b>dart MCP</b><br/>reload, not rebuild")
     t0 ~~~ t1
-    t1 ~~~ t2 ~~~ t3 ~~~ t4
+    t1 ~~~ t2 ~~~ t3 ~~~ t4 ~~~ t5
 
     classDef hdr fill:none,stroke:none,color:#8b949e,font-weight:bold
     classDef agent fill:#eef0f3,stroke:#6e7781,stroke-width:3px,color:#1a1a1a,rx:10,ry:10
@@ -51,7 +52,7 @@ flowchart LR
     class human gate
     class f1 harness
     class f2,f3 yours
-    class t1,t2,t3,t4 tool
+    class t1,t2,t3,t4,t5 tool
 ```
 
 ## The proof
@@ -88,6 +89,7 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 | `.agents/project.md` | **kept** | every task. The commands, the flavors, the mock setup |
 | `docs/facts.md` | **kept** | before designing or reviewing. Migrations in flight, what is being replaced |
 | `.agents/review-misses.md` | **kept** | before reviewing. What a human caught that the AI review missed |
+| `.mcp.json`, `.cursor/mcp.json` | **kept** | by Claude Code and Cursor at startup. Written with the `dart` MCP server only when the file is missing; an existing one without it gets a hint, not an edit |
 | `derry.yaml` | **kept** | the six command aliases. Written once, only when nothing already defines them |
 
 `AGENTS.md` lists no stack, on purpose, and names a library only where a rule needs it. Agents deduce the stack from the nearest sibling file, and a stack list in the daily context goes stale while everyone keeps trusting it. `stack.md` holds the choices and nothing links to it.
@@ -98,6 +100,8 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 
 Gemini CLI reads `GEMINI.md` by default. To point it at `AGENTS.md`, add `.gemini/settings.json` with `{"context":{"fileName":["AGENTS.md","GEMINI.md"]}}`. The installer does not write this.
 
+The `dart` MCP server ships with the Dart SDK (`dart mcp-server`) and runs locally. It lets the agent hot reload the running app, read its runtime errors and inspect its widget tree, so checking a change on screen takes seconds instead of a rebuild. The installer writes it into `.mcp.json` for Claude Code and `.cursor/mcp.json` for Cursor. Gemini CLI takes the same `mcpServers` block in `.gemini/settings.json`, and Copilot gets it from the `"dart.mcpServer": true` setting of the Dart VS Code extension; the installer writes neither. The server's `launch_app` stays off, as it is by default: the app starts from the command in `.agents/project.md`, and the `simulator` skill says how to connect to it.
+
 ## Skills
 
 A skill loads when the work reaches it, never at the start of every task.
@@ -105,7 +109,7 @@ A skill loads when the work reaches it, never at the start of every task.
 | skill | loads when | what it does |
 |---|---|---|
 | `maestro` | a journey has no flow yet | write and run an integration flow against the real app with a mocked backend |
-| `simulator` | a selector would be a guess | drive the running app to see what is actually on screen |
+| `simulator` | a selector would be a guess | drive the running app to see what is actually on screen, and hot reload a change into it through the `dart` MCP server |
 | `review` | a diff is waiting for approval | review it for correctness and scope, with bugs only on changed lines and refactor suggestions across every file it touched. Not named `code-review`, which would shadow the built-in |
 | `grill-me` | a decision is still open | settle it before implementing, three rounds maximum |
 
