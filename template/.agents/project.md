@@ -19,7 +19,7 @@ Never run a bare formatter or a hand-built `flutter run`. If a command above wra
 
 ## Running the app
 
-How to launch it, which flavor, which env files, and the bundle id. One block, copy-pasteable:
+How to launch it, which flavor, which env files, and the bundle id. Keep `--print-dtd` on the `flutter run`: it prints the address the `dart` MCP server connects to for hot reload. One block, copy-pasteable:
 
 ```bash
 TODO

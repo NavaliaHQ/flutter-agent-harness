@@ -101,6 +101,22 @@ else
   CREATED+=("$FACTS")
 fi
 
+# The dart MCP server lets an agent hot reload the running app and read its runtime
+# errors instead of rebuilding. Claude Code reads .mcp.json and Cursor .cursor/mcp.json.
+# Once written they are the team's: a project lists its other servers in the same file.
+for config in .mcp.json .cursor/mcp.json; do
+  if [ ! -e "$DST/$config" ]; then
+    mkdir -p "$DST/$(dirname "$config")"
+    cp "$SRC/mcp.json" "$DST/$config"
+    CREATED+=("$config")
+    echo "  wrote $config"
+  elif grep -q '"dart"' "$DST/$config"; then
+    echo "  kept your $config"
+  else
+    echo "  kept your $config. It has no dart server: add the one in $SRC/mcp.json"
+  fi
+done
+
 # Claude Code is the one tool that does not read .agents/skills, so link each skill in.
 # Cursor, Codex, Copilot, Gemini CLI and Devin read .agents/skills directly.
 # Every skill, not just ours: a project writes its own next to them.
@@ -162,6 +178,6 @@ if [ ${#BACKED_UP[@]} -gt 0 ]; then
   for path in "${TOUCHED[@]}" ${CREATED[@]+"${CREATED[@]}"}; do printf ' "%s"' "$DST/$path"; done
   printf ' && cp -R "%s/." "%s/"\n' "$BACKUP" "$DST"
   echo "It clears everything this install wrote, then puts back what was here. An empty"
-  echo ".claude or docs directory can survive it; nothing else does. The backup lives under /tmp,"
+  echo ".claude, .cursor or docs directory can survive it; nothing else does. The backup lives under /tmp,"
   echo "which the system clears on its own: copy it somewhere else if you may need it later."
 fi
