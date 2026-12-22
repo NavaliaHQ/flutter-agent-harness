@@ -1,6 +1,5 @@
 {
   "name": "flutter-agent-harness",
-  "version": "0.1.0",
   "description": "Shows whether the Flutter Agent Harness in a repo is current, and updates it on approval",
   "author": { "name": "Navalia" },
   "repository": "https://github.com/NavaliaHQ/flutter-agent-harness",

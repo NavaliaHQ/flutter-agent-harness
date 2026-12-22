@@ -90,7 +90,7 @@ An optional add-on for your coding agent shows which harness a repo has and whet
 | Pi | `pi install git:github.com/NavaliaHQ/flutter-agent-harness` | a footer entry, `/fah`, `/fah-update`, `/fah-rollback` |
 | Claude Code | `/plugin install flutter-agent-harness --marketplace NavaliaHQ/flutter-agent-harness` | a line under your own status line in the terminal, the same commands, and in the desktop app a line above the message box when there is an update. Tried on 2.1.353 |
 
-The add-on has updates of its own: `pi update --extensions` in Pi.
+The add-on has updates of its own: `pi update --extensions` in Pi, `claude plugin update flutter-agent-harness@navalia` for Claude Code. Claude Code does not do it on its own unless you turn on auto-update for the marketplace under `/plugin`.
 
 **Latest** is the newest published [release](https://github.com/NavaliaHQ/flutter-agent-harness/releases), never the tip of `main`. The commit in `.agents/.harness-version` is placed against that release by history, so a checkout ahead of it is not called old.
 
