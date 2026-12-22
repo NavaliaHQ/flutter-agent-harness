@@ -1,0 +1,12 @@
+{
+  "name": "navalia",
+  "description": "Navalia's tools for coding agents",
+  "owner": { "name": "Navalia" },
+  "plugins": [
+    {
+      "name": "flutter-agent-harness",
+      "source": "./plugin",
+      "description": "Shows whether the Flutter Agent Harness in a repo is current, and updates it on approval"
+    }
+  ]
+}
