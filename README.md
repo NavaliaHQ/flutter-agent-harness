@@ -89,6 +89,8 @@ An optional add-on for your coding agent shows which harness a repo has and whet
 |---|---|---|
 | Pi | `pi install git:github.com/NavaliaHQ/flutter-agent-harness` | a footer entry, `/fah`, `/fah-update`, `/fah-rollback` |
 
+The add-on has updates of its own: `pi update --extensions` in Pi.
+
 **Latest** is the newest published [release](https://github.com/NavaliaHQ/flutter-agent-harness/releases), never the tip of `main`. The commit in `.agents/.harness-version` is placed against that release by history, so a checkout ahead of it is not called old.
 
 | it says | meaning |
@@ -96,7 +98,8 @@ An optional add-on for your coding agent shows which harness a repo has and whet
 | `current` | the installed commit is the latest release |
 | `update available` | the latest release contains the installed commit, and more |
 | `newer than`, `diverged from` | installed from unreleased commits. It will not update these, because that would drop them |
-| `version unverified` | installed, but the marker is missing, edited, or not a commit GitHub knows |
+| `not a commit the harness repo has` | installed from a commit that is not on GitHub. It may be newer than the release, so it will not update these either |
+| `version unverified` | installed, but the marker is missing, unreadable, or says the harness was modified. An update is offered with a warning |
 | `could not check for updates` | offline, or GitHub did not answer. Never reported as current |
 | `not installed` | a Flutter repo without the harness. Outside Flutter repos it says nothing |
 | `installed, not loaded` | the files are here but this session did not read `AGENTS.md`. Only Pi lets us see this |

@@ -28,7 +28,7 @@ Run the installer into a throwaway directory and check what it produced, rather 
 
 The script's `echo` is not evidence that a file was written. Read the file.
 
-Changed `install.sh` or `plugin/`? The update check previews a release by running its installer on a copy, so a path the installer starts writing has to be added to `TOUCHED` in `plugin/lib/fah.mjs`, or the preview will not show it:
+Changed `install.sh` or `plugin/`? The update check previews a release by running its installer on a copy, and finds whatever the installer writes there. It cannot find a path the installer only deletes or reads: that one has to be added to `TOUCHED` or `INPUTS` in `plugin/lib/fah.mjs`, and plugins already installed will not have it.
 
 ```bash
 npm test

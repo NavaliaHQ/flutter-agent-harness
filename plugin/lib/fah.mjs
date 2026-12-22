@@ -31,7 +31,7 @@ const TIMEOUT_MS = 3000;
 const PATIENT_MS = 60_000;
 const STABLE = /^v?\d+\.\d+\.\d+$/;
 
-// Everything install.sh reads or writes. The preview copies these and nothing else.
+// What install.sh is known to read or write. A release can write more: see runOnCopy.
 const TOUCHED = ["AGENTS.md", "AGENTS.md.new", ".agents", ".claude/skills", "docs/facts.md", "derry.yaml"];
 const INPUTS = [...TOUCHED, "pubspec.yaml"];
 // install.sh writes through these. A link here could lead a scratch run back into real files.
@@ -44,19 +44,20 @@ const exists = (p) => fs.lstatSync(p, { throwIfNoEntry: false }) !== undefined;
 
 // ---------------------------------------------------------------- what is installed
 
+// marker is null when the harness is there and its version file is not.
 export function findInstall(cwd) {
   let flutterRoot = null;
   for (let dir = fs.realpathSync(cwd); ; dir = path.dirname(dir)) {
     const marker = path.join(dir, MARKER);
-    if (exists(marker)) return { root: dir, marker: fs.readFileSync(marker, "utf8").trim() };
+    if (exists(marker)) return { root: dir, installed: true, marker: fs.readFileSync(marker, "utf8").trim() };
     // A team can commit the harness and ignore the marker, so a clone has one without the other.
     if (exists(path.join(dir, ".agents/stack.md")) && exists(path.join(dir, ".agents/skills/simulator/scripts/ma.mjs"))) {
-      return { root: dir, marker: null };
+      return { root: dir, installed: true, marker: null };
     }
     if (!flutterRoot && exists(path.join(dir, "pubspec.yaml"))) flutterRoot = dir;
     if (exists(path.join(dir, ".git")) || dir === os.homedir() || dir === path.dirname(dir)) break;
   }
-  return { root: flutterRoot, marker: undefined };
+  return { root: flutterRoot, installed: false, marker: null };
 }
 
 // The marker is `git describe --always --dirty`. It is a file in someone's repo, so nothing
@@ -175,12 +176,13 @@ async function remoteFor(ref, refresh, patient) {
 // state: none        not a Flutter repo, show nothing
 //        absent      a Flutter repo without the harness
 //        current | behind | ahead | diverged   relative to the latest release
-//        unverified  installed, but the version cannot be placed
+//        unknown     installed from a commit the harness repo does not have
+//        unverified  installed, but the marker is missing, unreadable, or marked as modified
 //        offline     installed, and the release could not be looked up
 export async function status({ cwd = process.cwd(), refresh = false, patient = false } = {}) {
-  const { root, marker } = findInstall(cwd);
+  const { root, installed, marker } = findInstall(cwd);
   if (!root) return finish({ state: "none", root });
-  if (marker === undefined) return finish({ state: "absent", root });
+  if (!installed) return finish({ state: "absent", root });
 
   const { ref, dirty } = parseMarker(marker);
   const { error, remote } = await remoteFor(ref, refresh, patient);
@@ -193,7 +195,8 @@ export async function status({ cwd = process.cwd(), refresh = false, patient = f
   // A release is not withdrawn, so a known "behind" survives going offline. "current" does not.
   if (remote?.relation === "behind") return finish({ ...base, state: "behind" });
   if (error) return finish({ ...base, state: "offline" });
-  if (!remote.relation || (dirty && remote.relation === "current")) return finish({ ...base, state: "unverified" });
+  if (ref && !remote.relation) return finish({ ...base, state: "unknown" });
+  if (!ref || (dirty && remote.relation === "current")) return finish({ ...base, state: "unverified" });
   return finish({ ...base, state: remote.relation });
 }
 
@@ -208,6 +211,7 @@ function finish(s) {
     behind: `${name} · update available (${s.latest?.tag})`,
     ahead: `${name} · newer than ${s.latest?.tag}`,
     diverged: `${name} · diverged from ${s.latest?.tag}`,
+    unknown: `${name} · not a commit the harness repo has`,
     unverified: `${name} · version unverified`,
     offline: `${name} · could not check for updates`,
   }[s.state];
@@ -217,7 +221,7 @@ function finish(s) {
 
 // ---------------------------------------------------------------- preview
 
-function snapshot(root) {
+function snapshot(root, paths) {
   const files = {};
   const visit = (rel) => {
     const abs = path.join(root, rel);
@@ -230,7 +234,7 @@ function snapshot(root) {
       files[rel] = `${st.mode & 0o100 ? "exec" : "file"}:${hash}`;
     }
   };
-  TOUCHED.forEach(visit);
+  paths.forEach(visit);
   return files;
 }
 
@@ -246,8 +250,44 @@ function diff(before, after) {
   return changes;
 }
 
-// Runs the release's own installer on a copy and compares. Predicting what install.sh does
-// here would be a second installer, and it would drift from the first.
+// Runs the release's own installer on a copy. Predicting what install.sh does here would be a
+// second installer, and it would drift from the first.
+//
+// This plugin can be older than the release, so the installer may write a path TOUCHED does not
+// have. Those are found by looking at everything it wrote. When the repo has its own file there,
+// the installer has to see it to decide what to do with it, so the copy is made again with it.
+async function runOnCopy(root, src, tmp) {
+  const paths = [...TOUCHED];
+  for (let round = 0; round < 5; round++) {
+    const scratch = path.join(tmp, `${round}`, "repo");
+    fs.mkdirSync(scratch, { recursive: true });
+    for (const p of new Set([...INPUTS, ...paths])) {
+      if (exists(path.join(root, p))) {
+        fs.cpSync(path.join(root, p), path.join(scratch, p), { recursive: true, verbatimSymlinks: true });
+      }
+    }
+    const before = snapshot(scratch, fs.readdirSync(scratch));
+    const { stdout } = await exec("bash", [path.join(src, "install.sh"), scratch]);
+    const leftover = stdout.match(/ to (\/tmp\/flutter-agent-harness-backup\/repo-[\w-]+)$/m);
+    if (leftover) fs.rmSync(leftover[1], { recursive: true, force: true });
+
+    const known = (p) => paths.some((k) => p === k || p.startsWith(k + path.sep));
+    const found = diff(before, snapshot(scratch, fs.readdirSync(scratch))).map((c) => c.path).filter((p) => !known(p));
+    for (const p of found) {
+      for (let up = p; up !== "."; up = path.dirname(up)) refuseLink(root, up);
+    }
+    paths.push(...found);
+    if (!found.some((p) => exists(path.join(root, p)))) return { paths, after: snapshot(scratch, paths) };
+  }
+  throw new Error("this release's installer writes files this plugin does not know about. Update the plugin, or run install.sh by hand");
+}
+
+function refuseLink(root, p) {
+  if (fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(`${p} is a symlink, and the installer would write through it. Run install.sh by hand`);
+  }
+}
+
 async function withPlan(cwd, refresh, use) {
   const s = await status({ cwd, refresh, patient: true });
   if (s.state === "absent") throw new Error("the harness is not installed here. Run install.sh from a checkout of it first");
@@ -257,15 +297,14 @@ async function withPlan(cwd, refresh, use) {
   if (s.state === "ahead" || s.state === "diverged") {
     throw new Error(`${s.label}. Updating would drop commits this repo has, so run install.sh by hand if you mean it`);
   }
-  for (const p of MUST_NOT_LINK) {
-    if (fs.lstatSync(path.join(s.root, p), { throwIfNoEntry: false })?.isSymbolicLink()) {
-      throw new Error(`${p} is a symlink, and the installer would write through it. Run install.sh by hand`);
-    }
+  if (s.state === "unknown") {
+    throw new Error(`${s.label}. It may be newer than ${s.latest.tag}, so run install.sh by hand if you mean it`);
   }
+  for (const p of MUST_NOT_LINK) refuseLink(s.root, p);
   // The preview runs on a copy of INPUTS. A link that leaves them leads nowhere in the copy, or
   // back into this repo, and the installer would then do one thing there and another here.
   const inside = (abs) => INPUTS.some((p) => abs === path.join(s.root, p) || abs.startsWith(path.join(s.root, p) + path.sep));
-  for (const [p, entry] of Object.entries(snapshot(s.root))) {
+  for (const [p, entry] of Object.entries(snapshot(s.root, TOUCHED))) {
     if (!entry.startsWith("link:")) continue;
     const target = entry.slice("link:".length);
     if (path.isAbsolute(target) || !inside(path.resolve(path.dirname(path.join(s.root, p)), target))) {
@@ -279,19 +318,8 @@ async function withPlan(cwd, refresh, use) {
     await exec("git", ["clone", "--quiet", "--", mirror(), src]);
     await exec("git", ["-C", src, "checkout", "--quiet", "--detach", s.latest.commit]);
 
-    const scratch = path.join(tmp, "repo");
-    fs.mkdirSync(scratch);
-    for (const p of INPUTS) {
-      if (exists(path.join(s.root, p))) {
-        fs.cpSync(path.join(s.root, p), path.join(scratch, p), { recursive: true, verbatimSymlinks: true });
-      }
-    }
-    const { stdout } = await exec("bash", [path.join(src, "install.sh"), scratch]);
-    const leftover = stdout.match(/ to (\/tmp\/flutter-agent-harness-backup\/repo-[\w-]+)$/m);
-    if (leftover) fs.rmSync(leftover[1], { recursive: true, force: true });
-
-    const after = snapshot(scratch);
-    const changes = diff(snapshot(s.root), after);
+    const { paths, after } = await runOnCopy(s.root, src, tmp);
+    const changes = diff(snapshot(s.root, paths), after);
     const added = new Set(changes.filter((c) => c.kind === "add").map((c) => contentOf(c.after)));
     for (const c of changes) {
       if (c.kind === "add" || c.path === MARKER || c.before.startsWith("link:")) continue;
@@ -299,7 +327,8 @@ async function withPlan(cwd, refresh, use) {
       else c.edited = await wasEdited(s, c);
     }
     const id = createHash("sha256").update(JSON.stringify([s.root, s.latest.commit, changes])).digest("hex").slice(0, 12);
-    return await use({ id, root: s.root, from: s.version, to: s.latest, changes }, { src, after });
+    const unsure = s.state === "unverified" || s.dirty;
+    return await use({ id, root: s.root, from: s.version, to: s.latest, unsure, changes }, { src, paths, after });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -321,6 +350,7 @@ export const preview = ({ cwd = process.cwd() } = {}) => withPlan(cwd, true, (pl
 export function describePlan(plan) {
   const sign = { add: "+", replace: "~", remove: "-" };
   const lines = [`Flutter Agent Harness ${plan.from ?? "(unknown version)"} -> ${plan.to.tag} (${plan.to.commit.slice(0, 7)})`, ""];
+  if (plan.unsure) lines.push("WARNING: the installed version could not be verified, so this may replace newer or edited files.", "");
   for (const c of plan.changes) {
     const note = c.moved ? "  (moved)" : c.edited ? "  (EDITED HERE, the edit will be lost)" : c.edited === null ? "  (cannot tell if edited here)" : "";
     lines.push(`  ${sign[c.kind]} ${c.path}${note}`);
@@ -335,7 +365,7 @@ export function describePlan(plan) {
 // ---------------------------------------------------------------- apply and rollback
 
 export function apply({ cwd = process.cwd(), planId }) {
-  return withPlan(cwd, false, async (plan, { src, after }) => {
+  return withPlan(cwd, false, async (plan, { src, paths, after }) => {
     if (plan.id !== planId) throw new Error("the repo or the latest release changed since that preview. Preview again");
 
     fs.mkdirSync(BACKUPS(), { recursive: true });
@@ -348,7 +378,7 @@ export function apply({ cwd = process.cwd(), planId }) {
 
     try {
       await exec("bash", [path.join(src, "install.sh"), plan.root]);
-      const unexpected = diff(snapshot(plan.root), after);
+      const unexpected = diff(snapshot(plan.root, paths), after);
       if (unexpected.length) throw new Error(`result differs from the preview: ${unexpected.map((c) => c.path).join(", ")}`);
       manifest.finished = true;
       record();
@@ -373,7 +403,7 @@ export function rollback({ cwd = process.cwd() } = {}) {
       continue;
     }
     if (manifest.root !== root) continue;
-    const now = snapshot(root);
+    const now = snapshot(root, manifest.changes.map((c) => c.path));
     const touched = manifest.changes.filter((c) => (now[c.path] ?? null) !== c.after).map((c) => c.path);
     // An update that never finished left its files half way, so they are expected to differ.
     if (touched.length && manifest.finished !== false) {

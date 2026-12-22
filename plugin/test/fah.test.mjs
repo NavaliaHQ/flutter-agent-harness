@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { apply, parseMarker, preview, rollback, status } from "../lib/fah.mjs";
+import { apply, describePlan, parseMarker, preview, rollback, status } from "../lib/fah.mjs";
 
 const HARNESS = fileURLToPath(new URL("../..", import.meta.url));
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "fah-test-")));
@@ -62,6 +62,12 @@ before(async () => {
     // Fails after everything is written, and only where a test asks for it: the preview's
     // copy of the repo never includes this file.
     fs.appendFileSync(path.join(upstream, "install.sh"), '\n[ ! -e "$DST/.fail-install" ] || exit 1\n[ ! -e "$DST/.hang-install" ] || sleep 30\n');
+    // A path this plugin has never heard of, written only when missing, as .mcp.json is.
+    fs.appendFileSync(path.join(upstream, "install.sh"), `
+if grep -q new-tool "$DST/pubspec.yaml" && [ ! -e "$DST/.newtool/config.json" ]; then
+  mkdir -p "$DST/.newtool" && echo theirs > "$DST/.newtool/config.json"
+fi
+`);
   });
   commit("main", () => write(upstream, "unreleased", "x"));
   git(upstream, "checkout", "-q", sha["1.0.0"]);
@@ -112,7 +118,7 @@ test("places an install relative to the latest release", async () => {
 
 test("does not claim a version it cannot place", async () => {
   assert.equal((await status({ cwd: install("1.0.0", { marker: "unknown" }) })).state, "unverified");
-  assert.equal((await status({ cwd: install("1.0.0", { marker: "deadbee" }) })).state, "unverified");
+  assert.equal((await status({ cwd: install("1.0.0", { marker: "deadbee" }) })).state, "unknown");
   assert.equal((await status({ cwd: install("1.1.0", { marker: `${sha["1.1.0"].slice(0, 7)}-dirty` }) })).state, "unverified");
   const clone = install("1.0.0");
   fs.rmSync(path.join(clone, ".agents/.harness-version"));
@@ -271,4 +277,45 @@ test("an update killed half way can still be rolled back", async () => {
   assert.match(read(dir, "AGENTS.md"), /A new rule/);
   assert.match(rollback({ cwd: dir }).from, /unfinished/);
   assert.deepEqual(tree(dir), was);
+});
+
+test("previews, applies and rolls back a path this plugin did not know about", async () => {
+  const dir = install("1.0.0");
+  write(dir, "pubspec.yaml", "name: new-tool\n");
+  const was = tree(dir);
+  const plan = await preview({ cwd: dir });
+  assert.equal(plan.changes.find((c) => c.path === ".newtool/config.json")?.kind, "add");
+  await apply({ cwd: dir, planId: plan.id });
+  assert.equal(read(dir, ".newtool/config.json"), "theirs\n");
+  rollback({ cwd: dir });
+  assert.deepEqual(tree(dir), was);
+  assert.ok(!fs.existsSync(path.join(dir, ".newtool")));
+});
+
+test("shows the installer the repo's own file at a path it did not know about", async () => {
+  const dir = install("1.0.0");
+  write(dir, "pubspec.yaml", "name: new-tool\n");
+  fs.mkdirSync(path.join(dir, ".newtool"));
+  write(dir, ".newtool/config.json", "ours");
+  const plan = await preview({ cwd: dir });
+  assert.ok(!plan.changes.some((c) => c.path.startsWith(".newtool")));
+  await apply({ cwd: dir, planId: plan.id });
+  assert.equal(read(dir, ".newtool/config.json"), "ours");
+});
+
+test("refuses a link at a path it did not know about", async () => {
+  const dir = install("1.0.0");
+  write(dir, "pubspec.yaml", "name: new-tool\n");
+  fs.mkdirSync(path.join(dir, "elsewhere"));
+  fs.symlinkSync("elsewhere", path.join(dir, ".newtool"));
+  await assert.rejects(preview({ cwd: dir }), /\.newtool is a symlink/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "elsewhere")), []);
+});
+
+test("refuses a commit the harness repo does not have, and warns when there is none to check", async () => {
+  await assert.rejects(preview({ cwd: install("1.0.0", { marker: "deadbee" }) }), /may be newer than 1.1.0/);
+  for (const marker of ["unknown", `${sha["1.0.0"].slice(0, 7)}-dirty`]) {
+    assert.match(describePlan(await preview({ cwd: install("1.0.0", { marker }) })), /WARNING: the installed version could not be verified/);
+  }
+  assert.doesNotMatch(describePlan(await preview({ cwd: install("1.0.0") })), /WARNING/);
 });
