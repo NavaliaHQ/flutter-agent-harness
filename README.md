@@ -8,7 +8,7 @@ How an AI agent is expected to work in a Flutter repo. The point is verification
 
 ## How it works
 
-Every step but the last belongs to the agent, in grey. The last one, in amber, does not, and nothing the agent does replaces it. Of the files it reads, pink is replaced on every update and blue is yours: written once, then kept current by the agent as it learns.
+In the cycle, every step but the last belongs to the agent, in grey. The last one, in amber, does not, and nothing the agent does replaces it. The same amber marks the approval an update waits for. Of the files it reads, pink is replaced on every update and blue is yours: written once, then kept current by the agent as it learns.
 
 ```mermaid
 ---
@@ -42,6 +42,14 @@ flowchart LR
     t0 ~~~ t1
     t1 ~~~ t2 ~~~ t3 ~~~ t4 ~~~ t5
 
+    u0[" STAYING CURRENT "]:::hdr
+    u1("<b>Check</b><br/>installed against released")
+    u2("<b>Preview</b><br/>what would change here")
+    u3("<b>You approve</b><br/>nothing updates itself")
+    u4("<b>Apply</b><br/>or roll it back")
+    u0 ~~~ u1
+    u1 --> u2 --> u3 --> u4
+
     classDef hdr fill:none,stroke:none,color:#8b949e,font-weight:bold
     classDef agent fill:#eef0f3,stroke:#6e7781,stroke-width:3px,color:#1a1a1a,rx:10,ry:10
     classDef gate fill:#fdf0d5,stroke:#c98a00,stroke-width:3px,color:#1a1a1a,rx:10,ry:10
@@ -49,10 +57,11 @@ flowchart LR
     classDef yours fill:#d7ecfb,stroke:#3b9fe0,stroke-width:3px,color:#1a1a1a,rx:10,ry:10
     classDef tool fill:#dcf3dc,stroke:#39a339,stroke-width:3px,color:#1a1a1a,rx:10,ry:10
     class ask,repro,fix,prove agent
-    class human gate
+    class human,u3 gate
     class f1 harness
     class f2,f3 yours
     class t1,t2,t3,t4,t5 tool
+    class u1,u2,u4 tool
 ```
 
 ## The proof
@@ -72,9 +81,36 @@ The `learned` line is what carries a session into the next one. Reading `.agents
 
 Change the structure or the tooling and the diagram changes in the same commit. One that disagrees with the code is worse than none, because people stop reading the code and believe the picture.
 
+## Staying current
+
+An optional add-on for your coding agent shows which harness a repo has and whether a newer one is out, and updates it when you say so. Install it once per machine, not per repo. It needs Node 18 or newer and git.
+
+| agent | install | what you get |
+|---|---|---|
+| Pi | `pi install git:github.com/NavaliaHQ/flutter-agent-harness` | a footer entry, `/fah`, `/fah-update`, `/fah-rollback` |
+
+The add-on has updates of its own: `pi update --extensions` in Pi.
+
+**Latest** is the newest published [release](https://github.com/NavaliaHQ/flutter-agent-harness/releases), never the tip of `main`. The commit in `.agents/.harness-version` is placed against that release by history, so a checkout ahead of it is not called old.
+
+| it says | meaning |
+|---|---|
+| `current` | the installed commit is the latest release |
+| `update available` | the latest release contains the installed commit, and more |
+| `newer than`, `diverged from` | installed from unreleased commits. It will not update these, because that would drop them |
+| `not a commit the harness repo has` | installed from a commit that is not on GitHub. It may be newer than the release, so it will not update these either |
+| `version unverified` | installed, but the marker is missing, unreadable, or says the harness was modified. An update is offered with a warning |
+| `could not check for updates` | offline, or GitHub did not answer. Never reported as current |
+| `not installed` | a Flutter repo without the harness. Outside Flutter repos it says nothing |
+| `installed, not loaded` | the files are here but this session did not read `AGENTS.md`. Only Pi lets us see this |
+
+The answer is cached for a few hours, and opening an agent never changes the repo. An update runs the release's own `install.sh` on a copy first and shows the difference, naming any harness file you edited, since that edit would be lost. Approving it applies exactly that preview, and refuses if the repo changed in between. What it replaced is kept under `~/.local/state/flutter-agent-harness` for the rollback, which refuses to run over anything edited since.
+
+Every agent calls the same `plugin/lib/fah.mjs`, which also works alone: `node plugin/lib/fah.mjs status --dir ../my-flutter-repo`.
+
 ## Files
 
-Re-run the installer to update: it replaces its own files and never overwrites yours.
+Re-run the installer to update without the add-on: it replaces its own files and never overwrites yours.
 
 An existing `AGENTS.md` is never overwritten on a first install: the installer writes `AGENTS.md.new` beside it and leaves the merge to you. Once that `.new` is merged and deleted, `AGENTS.md` belongs to the harness and every later run replaces it. `.agents/.harness-version` is how the installer tells the two apart, and it records which harness commit the repo has. Everything the installer is about to touch is copied to a temp directory first, and when there was anything to copy, the undo command is printed at the end.
 
@@ -85,7 +121,7 @@ An existing `AGENTS.md` is never overwritten on a first install: the installer w
 | `AGENTS.md` | replaced | every task, by every tool |
 | `.agents/skills/` | replaced | when the task matches one |
 | `.agents/stack.md` | replaced | at project creation or when scaffolding something new, not daily |
-| `.agents/.harness-version` | replaced | by the installer only. The harness commit installed here |
+| `.agents/.harness-version` | replaced | by the installer and the update check. The harness commit installed here |
 | `.agents/project.md` | **kept** | every task. The commands, the flavors, the mock setup |
 | `docs/facts.md` | **kept** | before designing or reviewing. Migrations in flight, what is being replaced |
 | `.agents/review-misses.md` | **kept** | before reviewing. What a human caught that the AI review missed |
