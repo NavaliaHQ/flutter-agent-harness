@@ -179,9 +179,27 @@ const coordinatedAccessibilityRecovery = (udid) => {
   return recovery;
 };
 
+// A simulator reports itself booted before it accepts automation, and until then AXe
+// fails with this. Seen on iOS 27.3. No input was sent, so wait it out.
+const sessionNotReadyMarker = "Timed out creating the simulator remote automation session";
+const sessionReadyTimeoutMs = 90000;
+
+const runAxeWhenReady = async (args, timeoutMs) => {
+  const deadline = Date.now() + sessionReadyTimeoutMs;
+  for (;;) {
+    try {
+      return await runAxeOnce(args, timeoutMs);
+    } catch (error) {
+      const notReady = error instanceof Error && error.message.includes(sessionNotReadyMarker);
+      if (!notReady || !shouldRecoverAccessibility(args) || Date.now() >= deadline) throw error;
+      await delay(1000);
+    }
+  }
+};
+
 const runAxe = async (args, timeoutMs = 30000) => {
   try {
-    return await runAxeOnce(args, timeoutMs);
+    return await runAxeWhenReady(args, timeoutMs);
   } catch (error) {
     const udidIndex = args.indexOf("--udid");
     const udid = udidIndex >= 0 ? args[udidIndex + 1] : undefined;

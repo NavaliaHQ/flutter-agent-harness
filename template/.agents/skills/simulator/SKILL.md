@@ -42,7 +42,7 @@ Never start the app with the MCP server's `launch_app`. It is a hand-built `flut
 
 Every command you run alone is a round trip, and every screen you print is context you do not get back. Three habits cover it:
 
-- **Known path, one call.** Once you know the steps, `ma batch --step "tap --id a" --step "tap --id b" --describe-after`. Six taps and one screen beats six calls and six screens.
+- **Known path, one call.** Once you know the steps, `ma batch --step "tap --id a" --step "tap --id b" --describe-after`. Six taps and one screen beats six calls and six screens. Add `--wait-timeout 5` when a step opens a new screen: without it the next step looks for its element before that screen is there, and fails.
 - **Let the action return the screen.** `--describe-after` on `tap` and `batch`, and `ma wait` already prints the UI it matched on. Do not follow an action with a separate describe.
 - **Ask for less.** `ma describe-ui --point x,y` when you only need one element. `ma wait --id <x>` instead of describing repeatedly to see whether something arrived.
 
@@ -57,6 +57,7 @@ A describe you print "just to check" is a few thousand tokens that push out some
 | `tap` | retries by center point when Flutter reports one widget as several accessibility nodes and AXe refuses the ambiguous selector |
 | `batch` | many steps in one call, with the resulting screen. Never retried after a failure, since half of it already ran |
 | `gesture` | explicit swipes computed from the real screen size. AXe's own scroll presets exit 0 and move nothing on iOS 26.5 |
+| after a boot | `describe-ui`, `wait` and a tap by selector wait up to 90 seconds for a simulator that is booted but not taking automation yet, seen on iOS 27.3 |
 | all of them | restart the accessibility bridge when it dies mid session, then retry. Only for commands that are safe to run twice |
 
 ## Use it to find real identifiers
