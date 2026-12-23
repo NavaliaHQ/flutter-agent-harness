@@ -78,6 +78,8 @@ A flow is also the best place to reproduce a bug, not only to guard it afterward
 
 Most bugs are reachable that way. Some are not: a race, a rendering that only one device gets wrong, a state only the real backend produces. When yours is one of those, say which and fall back to the simulator or a unit test, rather than bending a flow until it proves something adjacent to the bug.
 
+**Never add or suggest a test that depends on timing.** Ask whether it still passes when the machine stalls between any two steps. A tap that has to land before a mocked delay ends, or an assertion on a screen that shows only for a moment, does not: it passes on your machine and goes red on a busy CI one with nothing broken. When the bug exists only while something is in flight, set that state directly in a unit or widget test, and say that is why there is no flow. The same goes for what tests share: a slower mock response or a changed fixture can break a test you never opened. Green runs on your machine do not prove a test is stable.
+
 The `maestro` skill carries the flow conventions and what the runner hands back. The `simulator` skill drives the running app, so you can read the real accessibility identifier off the screen instead of guessing it from the Dart source. Load them before writing a flow or inventing a selector, not after the run fails.
 
 Run the checks cheapest first: format, lint, the tests for the files you touched, the full suite, then the flow. **Stop at the first red and report it.** Eight minutes of suite with the analyzer red costs the engineer time to tell them what they already knew. Do not quietly fix what you find on the way, unless fixing it was the task: a failure you repair in silence is a failure nobody knows happened.
