@@ -48,6 +48,8 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 
 **Every suggestion must compile.** If you cannot be sure, say what you would check instead of asserting it.
 
+**Never suggest a test, a flow or a mock change that depends on timing.** AGENTS.md says how to tell. When a unit or widget test already sets the in-flight state, a missing flow is not a finding. A timing-dependent test the diff adds is one.
+
 ## What to look for, in this order
 
 1. Does it do what the ticket asked? A correct implementation of the wrong thing is the most expensive finding and the easiest to miss.

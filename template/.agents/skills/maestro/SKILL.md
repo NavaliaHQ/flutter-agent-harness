@@ -24,6 +24,7 @@ If a widget you need to tap has no accessibility identifier, add one to the widg
 - `label:` on every step, describing the action. No `#` comments.
 - Shared steps live in the shared directory and arrive through `runFlow`, with parameters in `env:`. Env does not inherit downward, so thread it at every level.
 - Prefer waiting on a state over waiting on a duration. A fixed sleep is either flaky or slow, and usually both.
+- Never race the app. A step that has to land before a mocked delay ends fails on a busy machine. That behaviour belongs in a unit or widget test, not in a flow.
 - Assert on identifiers, not on copy.
 
 ## 3. Run and hand back
@@ -41,6 +42,8 @@ Put the flow path and the artifact directory in the evidence block.
 ## Adding a mock response
 
 Usually needed for a new flow. Two edits: drop the body as its own JSON file next to the other response bodies, then add the route to the mock environment pointing at that file. Branch on a query parameter with a rule rather than inventing a second route.
+
+Other flows use the same mock. Before changing a response or adding a rule or a delay, find every flow that sends a request it matches, and leave what they get unchanged.
 
 Keep bodies trimmed to what the flow touches. A multi-megabyte captured payload makes every later change to that file unreviewable.
 
