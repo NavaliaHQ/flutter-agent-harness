@@ -7,7 +7,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/template" && pwd)"
 ROOT="$(dirname "$SRC")"
 mkdir -p "${1:-.}"
 DST="$(cd "${1:-.}" && pwd)"
-SKILLS=(review maestro simulator grill-me)
+SKILLS=(review maestro simulator evidence grill-me)
 MARKER=.agents/.harness-version
 
 # The argument defaults to the current directory, so a bare ./install.sh from this
@@ -52,7 +52,7 @@ for s in "${SKILLS[@]}"; do
   rm -rf "${DST:?}/.agents/skills/$s"
   cp -R "$SRC/.agents/skills/$s" "$DST/.agents/skills/"
 done
-chmod +x "$DST/.agents/skills/simulator/scripts/ma.mjs"
+chmod +x "$DST/.agents/skills/simulator/scripts/ma.mjs" "$DST/.agents/skills/evidence/scripts/evidence.mjs"
 
 # The marker means an earlier install already handed AGENTS.md over to the harness, so
 # a difference is an older harness version and gets replaced. Without it, a different

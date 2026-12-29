@@ -5,7 +5,7 @@
   "license": "MIT",
   "keywords": ["pi-package"],
   "scripts": {
-    "test": "node --test plugin/test/*.test.mjs"
+    "test": "node --test plugin/test/*.test.mjs test/*.test.mjs"
   },
   "pi": {
     "extensions": ["./plugin/pi/fah.ts"]

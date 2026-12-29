@@ -37,7 +37,7 @@ What comes back as evidence, best first:
 - the mock server transaction log: proof of which endpoints the app actually hit
 - the artifact directory, for the failure screenshots Maestro writes automatically
 
-Put the flow path and the artifact directory in the evidence block.
+Put the flow path and the artifact directory in the evidence block. When the flow proves a visible fix, record it failing and passing and join the two with the `evidence` skill.
 
 ## Adding a mock response
 
