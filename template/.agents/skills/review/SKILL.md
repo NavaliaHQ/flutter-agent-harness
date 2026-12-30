@@ -25,6 +25,7 @@ The diff does not say what the change was supposed to do. Before reviewing, ask 
 
 - the diff, branch, or MR, and how to read it (the repo's own tooling, a range, a URL)
 - the ticket: what was asked for, and the reproduction steps or screenshots if it is a bug
+- the before/after, when the change is visible: it stays out of git, so only the user can hand it over
 - anything already decided that the diff would otherwise look wrong against
 - whether to leave out what the MR comments already say, and how to get them: the forge CLI they have signed in, or pasted
 
@@ -55,10 +56,11 @@ Do not reach for a ticket tracker or a forge CLI yourself. Every project uses di
 1. Does it do what the ticket asked? A correct implementation of the wrong thing is the most expensive finding and the easiest to miss.
 2. Does it break something it did not mean to touch? Check the other callers of everything it changed.
 3. Is the behaviour change covered by a test that would fail against the old code? When a flag guards it, is the flag-off path still intact and still tested? When the change adds a feature, a path or a user journey that unit and widget tests cannot cover well, because it crosses screens, needs the real navigation, or depends on what the backend returns, and no integration flow walks it yet, suggest the flow: the journey it would walk and the mock response it needs.
-4. Is there anything here that does not need to exist? An abstraction with one implementation, a wrapper that forwards, a parameter nobody passes. A state whose fields combine into something no screen has an answer for, or a one-time effect stored as state.
-5. Does each function have no more paths than before? An added `if`, `case` or `?:` with none taken away, and no reason in the MR, is a finding. Then go further: in every function the change touched, look for a way to lower its cyclomatic complexity, and suggest it with its diff. The early return, the lookup that replaces a `switch`, the type that makes a case impossible, the split into two smaller functions.
-6. What did the author walk past? Read every touched file whole and list what you would change in it. A diff that only adds lines to a file with problems in it is a missed refactor.
-7. Only then, style the analyzer did not catch.
+4. Does the before/after show what its title says? Open it when the author gave you one. Check that both columns are the same steps on the same data, and that the log lines match the screen above them. A clear picture of the wrong thing is a finding. When the change is visible and there is none, ask for it.
+5. Is there anything here that does not need to exist? An abstraction with one implementation, a wrapper that forwards, a parameter nobody passes. A state whose fields combine into something no screen has an answer for, or a one-time effect stored as state.
+6. Does each function have no more paths than before? An added `if`, `case` or `?:` with none taken away, and no reason in the MR, is a finding. Then go further: in every function the change touched, look for a way to lower its cyclomatic complexity, and suggest it with its diff. The early return, the lookup that replaces a `switch`, the type that makes a case impossible, the split into two smaller functions.
+7. What did the author walk past? Read every touched file whole and list what you would change in it. A diff that only adds lines to a file with problems in it is a missed refactor.
+8. Only then, style the analyzer did not catch.
 
 ## How to run it
 
@@ -74,7 +76,7 @@ Discard files with nothing to report. Silence is the correct output for a file w
 
 ## Output
 
-Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: at most five improvements, the ones that save the next reader the most, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried, and the cap keeps the improvements from burying each other: a rename does not make the list while a function still needs two reads. Nothing goes in either block without a diff.
+Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: at most five improvements, the ones that save the next reader the most, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried, and the cap keeps the improvements from burying each other: a rename does not make the list while a function still needs two reads. Nothing goes in either block without a diff, except a before/after that is missing or wrong.
 
 ```
 `lib/features/order/presentation/order_cubit.dart:48`

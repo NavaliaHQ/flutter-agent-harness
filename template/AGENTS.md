@@ -82,6 +82,8 @@ Most bugs are reachable that way. Some are not: a race, a rendering that only on
 
 The `maestro` skill carries the flow conventions and what the runner hands back. The `simulator` skill drives the running app, so you can read the real accessibility identifier off the screen instead of guessing it from the Dart source. Load them before writing a flow or inventing a selector, not after the run fails.
 
+**A visible change comes back with its before and after, side by side.** That is a bug fix somebody can see, or a change to how an existing screen looks or behaves. A new screen has no before, so it gets one labelled picture. When logs or requests are what prove the change, show those lines too, and when nothing shows on screen, they are the before and after. A refactor that changes neither gets none. The `evidence` skill makes it. When you could not make one, the evidence block says `not checked: before/after, <the reason>`.
+
 Run the checks cheapest first: format, lint, the tests for the files you touched, the full suite, then the flow. **Stop at the first red and report it.** Eight minutes of suite with the analyzer red costs the engineer time to tell them what they already knew. Do not quietly fix what you find on the way, unless fixing it was the task: a failure you repair in silence is a failure nobody knows happened.
 
 **Never `sleep` to wait for a command.** A command you put in the background tells you when it exits, and that notification is the only thing you wait on. There is no case where a timer beats it: guess short and you poll an unfinished run, guess long and you sit idle past the end. A session that spends a third of its minutes sleeping did not run a slow suite, it ran a fast one badly.
@@ -95,6 +97,7 @@ Every handback ends with this block, in this shape:
 - `<lint>` -> 0 issues
 - `<test> test/features/order/add_item_test.dart` -> 12 passed
 - `<integration> --flow integration_test/order/add_item.yaml` -> passed, artifacts in build/.integration/20261016-1130/
+- before/after: `build/evidence/add-item-total.mp4`
 - not checked: Android, the flag-off path
 - learned: the mock needs the feature flag seeded before login, added to `docs/facts.md`
 ```

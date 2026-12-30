@@ -99,6 +99,6 @@ It shows the state you reached by hand, right now. It does not prove the app rea
 
 ## Screenshots and video
 
-`xcrun simctl io booted screenshot out.png` and `xcrun simctl io booted recordVideo out.mov`. Hardware encoded. AXe ships its own versions, ignore them.
+`xcrun simctl io booted screenshot out.png` and `xcrun simctl io booted recordVideo out.mov`. Hardware encoded. AXe ships its own versions, ignore them. To hand one to a person, label it with the `evidence` skill.
 
 Read the screenshot before concluding anything about a failure. The common case is that navigation worked and the assertion target moved.
