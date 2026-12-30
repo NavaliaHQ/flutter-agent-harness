@@ -25,6 +25,7 @@ The diff does not say what the change was supposed to do. Before reviewing, ask 
 
 - the diff, branch, or MR, and how to read it (the repo's own tooling, a range, a URL)
 - the ticket: what was asked for, and the reproduction steps or screenshots if it is a bug
+- the before/after, when the change is visible: it stays out of git, so only the user can hand it over
 - anything already decided that the diff would otherwise look wrong against
 - whether to leave out what the MR comments already say, and how to get them: the forge CLI they have signed in, or pasted
 
@@ -75,7 +76,7 @@ Discard files with nothing to report. Silence is the correct output for a file w
 
 ## Output
 
-Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: at most five improvements, the ones that save the next reader the most, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried, and the cap keeps the improvements from burying each other: a rename does not make the list while a function still needs two reads. Nothing goes in either block without a diff.
+Two blocks. **Findings** first: what breaks, then what is wrong but survivable. Then **Leave it better**: at most five improvements, the ones that save the next reader the most, each with its `file:line`, its diff and one line of why. Bugs come first so they are never buried, and the cap keeps the improvements from burying each other: a rename does not make the list while a function still needs two reads. Nothing goes in either block without a diff, except a before/after that is missing or wrong.
 
 ```
 `lib/features/order/presentation/order_cubit.dart:48`

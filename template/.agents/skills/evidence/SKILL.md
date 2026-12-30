@@ -20,7 +20,8 @@ Requires Node 18 or newer, ffmpeg and ImageMagick 7 (`brew install ffmpeg imagem
 - Get to the screen first, then start recording, and stop once the result is on screen.
 
 ```bash
-xcrun simctl io <udid> recordVideo --codec h264 build/evidence/raw/before.mp4
+mkdir -p build/evidence/raw
+xcrun simctl io <udid> recordVideo --codec h264 --force build/evidence/raw/before.mp4
 ```
 
 Run it in the background and stop it with `kill -INT <pid>`. Any other signal leaves a file that does not open. When a flow walks the steps, use the integration runner's own recording if it has one.

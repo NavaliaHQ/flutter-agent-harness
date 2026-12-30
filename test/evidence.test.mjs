@@ -90,16 +90,35 @@ test("a sheet has one labelled frame per step, and the last one", options, () =>
 test("a change in the last instant of a recording is in the sheet and in the video", options, () => {
   const clip = file("late-change.mp4");
   spawnSync("ffmpeg", [
-    "-f", "lavfi", "-i", "color=red:s=400x800:d=2.2:r=60", "-f", "lavfi", "-i", "color=blue:s=400x800:d=0.1:r=60",
+    "-f", "lavfi", "-i", "color=red:s=400x800:d=2.05:r=60", "-f", "lavfi", "-i", "color=blue:s=400x800:d=0.017:r=60",
     "-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p", clip,
   ]);
   assert.equal(evidence("sheet", clip, file("late.png")).status, 0);
   const { width } = probe(file("late.png"));
   assert.ok(pixel(file("late.png"), width - 106, 200).blue > 200);
 
-  const result = evidence("compose", file("late.mp4"), "--after", "blue", "--media", clip, "--trim", "1-4", "--look", "blue");
+  for (const trim of [["--trim", "1-4"], ["--trim", "1-2.1"], []]) {
+    const result = evidence("compose", file("late.mp4"), "--after", "blue", "--media", clip, ...trim, "--look", "blue");
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(pixel(file("late.png"), 260, 500).blue > 200, trim.join(" "));
+  }
+});
+
+test("a trim that starts at the end shows the last frame", options, () => {
+  const clip = file("just-past.mp4");
+  spawnSync("ffmpeg", ["-f", "lavfi", "-i", "color=red:s=400x800:d=4.03:r=100", "-pix_fmt", "yuv420p", clip]);
+  const result = evidence("compose", file("just-past-out.mp4"), "--after", "red", "--media", clip, "--trim", "4-6", "--look", "red");
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(pixel(file("late.png"), 260, 500).blue > 200);
+  const { red, blue } = pixel(file("just-past-out.png"), 260, 500);
+  assert.ok(red > 200 && blue < 60);
+});
+
+test("a clip recorded sideways keeps its shape", options, () => {
+  spawnSync("ffmpeg", ["-f", "lavfi", "-i", "color=red:s=800x400:d=1:r=30", "-pix_fmt", "yuv420p", file("flat.mp4")]);
+  spawnSync("ffmpeg", ["-display_rotation", "90", "-i", file("flat.mp4"), "-c", "copy", file("sideways.mp4")]);
+  const result = evidence("compose", file("sideways-out.mp4"), "--after", "red", "--media", file("sideways.mp4"), "--look", "red");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(probe(file("sideways-out.mp4")).height > 1040);
 });
 
 test("refuses what would make the evidence unreadable", options, () => {

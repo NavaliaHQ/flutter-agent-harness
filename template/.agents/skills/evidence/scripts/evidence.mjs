@@ -53,6 +53,12 @@ const run = (tool, args) => {
   return result.stdout;
 };
 
+const temporaryFolder = () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "evidence-"));
+  process.on("exit", () => fs.rmSync(folder, { recursive: true, force: true }));
+  return folder;
+};
+
 const requireFile = (file) => {
   if (!fs.existsSync(file)) fail(`no such file: ${file}`);
 };
@@ -61,10 +67,13 @@ const isVideo = (file) => videoExtensions.includes(path.extname(file).toLowerCas
 
 const probe = (file) => {
   const { streams, format } = JSON.parse(run("ffprobe", [
-    "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file,
+    "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:stream_side_data=rotation:format=duration", "-of", "json", file,
   ]));
   if (!streams.length) fail(`no picture in ${file}`);
-  return { width: streams[0].width, height: streams[0].height, seconds: Number(format?.duration ?? 0) };
+  const { width, height, side_data_list: sideData = [] } = streams[0];
+  const isSideways = sideData.some(({ rotation }) => Math.abs(rotation) === 90);
+  const size = isSideways ? { width: height, height: width } : { width, height };
+  return { ...size, seconds: Number(format?.duration ?? 0) };
 };
 
 const numbers = (text, separator, count, shape) => {
@@ -131,9 +140,11 @@ const layOutMedia = (column, isVideoOut) => {
     fail(`${column.media} is ${seconds.toFixed(1)}s. Trim it to ${longestClipSeconds}s or less, use the sheet command to find where`);
   }
 
+  // The sheet names the end with one decimal, so a trim up to that number means the end.
+  const reachesEnd = end >= Math.min(source.seconds, Number(source.seconds.toFixed(1)));
   const scale = columnWidth / source.width;
   const box = column.box && numbers(column.box, ",", 4, "--box x,y,w,h").map((value) => Math.round(value * scale));
-  return { file: column.media, video, start, seconds, box, height: Math.round(source.height * scale / 2) * 2 };
+  return { file: column.media, video, start, seconds, reachesEnd, box, height: Math.round(source.height * scale / 2) * 2 };
 };
 
 const layOut = (column, index, folder, isVideoOut) => {
@@ -158,8 +169,7 @@ const layOut = (column, index, folder, isVideoOut) => {
 const compose = (out, args) => {
   const isVideoOut = out.endsWith(".mp4");
   if (!isVideoOut && !out.endsWith(".png")) fail("the output has to be an .mp4 or a .png");
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "evidence-"));
-  process.on("exit", () => fs.rmSync(folder, { recursive: true, force: true }));
+  const folder = temporaryFolder();
 
   const columns = parseColumns(args).map((column, index) => layOut(column, index, folder, isVideoOut));
   if (isVideoOut && !columns.some((column) => column.media?.video)) fail("no recording in any column, so the output has to be a .png");
@@ -179,8 +189,9 @@ const compose = (out, args) => {
   run("magick", ["-size", `${width}x${height}`, "xc:white", ...labels, canvas]);
 
   // simctl writes a frame only when the screen changes, so a cut by timestamp lands on the
-  // wrong frame until the rate is constant. fps comes before trim for that reason, and the
-  // last frame is held so columns of different lengths end together.
+  // wrong frame until the rate is constant. fps comes before trim for that reason. It also drops
+  // a last frame shorter than one tick, so that frame is held first, and a trim that reaches the
+  // end leaves it running. The second hold makes columns of different lengths end together.
   const longest = Math.max(...columns.map(({ media }) => media?.seconds ?? 0));
   const inputs = ["-i", canvas];
   const filters = [`[0:v]${isVideoOut ? `loop=-1:1,fps=${framesPerSecond}` : "null"}[layer0]`];
@@ -189,8 +200,9 @@ const compose = (out, args) => {
     const input = inputs.length / 2;
     inputs.push("-i", media.file);
     const timing = !isVideoOut ? [] : [
+      ...(media.video ? ["tpad=stop_mode=clone:stop=-1"] : []),
       `fps=${framesPerSecond}`,
-      ...(media.video ? [`trim=${media.start}:${media.start + media.seconds}`, "setpts=PTS-STARTPTS"] : []),
+      ...(media.video ? [media.reachesEnd ? `trim=${media.start}` : `trim=${media.start}:${media.start + media.seconds}`, "setpts=PTS-STARTPTS"] : []),
       "tpad=stop_mode=clone:stop=-1",
     ];
     const [x, y, boxWidth, boxHeight] = media.box ?? [];
@@ -223,23 +235,23 @@ const sheet = (clip, out, args) => {
   if (args.length && (args[0] !== "--every" || args.length !== 2)) fail(`unknown option ${args[0]}`);
   const every = args.length ? Number(args[1]) : 1;
   if (!(every > 0)) fail(`expected --every seconds, got "${args[1]}"`);
+  const step = Math.max(1, Math.round(every * framesPerSecond));
   const { seconds } = probe(clip);
   if (seconds / every > mostSheetFrames) {
     fail(`${clip} is ${seconds.toFixed(0)}s, too many frames to read. Use --every ${Math.ceil(seconds / mostSheetFrames)}`);
   }
 
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "evidence-"));
-  process.on("exit", () => fs.rmSync(folder, { recursive: true, force: true }));
+  const folder = temporaryFolder();
   run("ffmpeg", [
     "-v", "error", "-y", "-i", clip,
-    "-vf", `fps=${framesPerSecond},select='not(mod(n,${Math.max(1, Math.round(every * framesPerSecond))}))',scale=200:-2`,
+    "-vf", `fps=${framesPerSecond},select='not(mod(n,${step}))',scale=200:-2`,
     "-fps_mode", "passthrough", path.join(folder, "%04d.png"),
   ]);
   // simctl writes no frames while the screen is still, so what the last tap changed can sit
   // in the final instant of the file, after the last whole step.
   run("ffmpeg", ["-v", "error", "-y", "-sseof", "-0.5", "-i", clip, "-vf", "scale=200:-2", "-fps_mode", "passthrough", "-update", 1, path.join(folder, "end.png")]);
   const frames = fs.readdirSync(folder).sort();
-  const second = (index) => (index === frames.length - 1 ? `end ${seconds.toFixed(1)}s` : `${Number((index * every).toFixed(2))}s`);
+  const second = (index) => (index === frames.length - 1 ? `end ${seconds.toFixed(1)}s` : `${Number((index * step / framesPerSecond).toFixed(2))}s`);
   const labelled = frames.flatMap((frame, index) => ["-label", second(index), path.join(folder, frame)]);
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   run("magick", ["montage", "-font", boldFont, "-pointsize", 22, ...labelled, "-tile", `${Math.min(8, frames.length)}x`, "-geometry", "+6+6", out]);
